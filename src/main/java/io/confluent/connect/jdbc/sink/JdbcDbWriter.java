@@ -93,7 +93,7 @@ public class JdbcDbWriter {
           redactSensitiveDataIfEnabled("Raw sink write failure (redacted at ERROR)", e);
       rollback(connection, writeException);
       throw writeException;
-    } catch (TableAlterOrCreateException e) {
+    } catch (TableAlterOrCreateException | InvalidRecordSchemaException e) {
       rollback(connection, e);
       throw e;
     }
