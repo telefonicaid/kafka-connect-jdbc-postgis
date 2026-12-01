@@ -86,12 +86,12 @@ public class JdbcSinkTask extends SinkTask {
     try {
       writer.write(records);
       log.info("Successfully wrote {} records.", recordsCount);
-    } catch (TableAlterOrCreateException tace) {
+    } catch (TableAlterOrCreateException | InvalidRecordSchemaException e) {
       if (reporter != null) {
         unrollAndRetry(records);
       } else {
-        log.error(tace.toString());
-        throw tace;
+        log.error(e.toString());
+        throw e;
       }
     } catch (SQLException sqle) {
       SQLException loggedException = redactSensitiveDataIfEnabled(sqle);
@@ -140,9 +140,9 @@ public class JdbcSinkTask extends SinkTask {
     for (SinkRecord record : records) {
       try {
         writer.write(Collections.singletonList(record));
-      } catch (TableAlterOrCreateException tace) {
-        log.debug(tace.toString());
-        reporter.report(record, tace);
+      } catch (TableAlterOrCreateException | InvalidRecordSchemaException e) {
+        log.debug(e.toString());
+        reporter.report(record, e);
         writer.closeQuietly();
       } catch (SQLException sqle) {
         SQLException sqlAllMessagesException =

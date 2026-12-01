@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import io.confluent.connect.jdbc.sink.InvalidRecordSchemaException;
 import io.confluent.connect.jdbc.sink.JdbcSinkConfig;
 
 public class FieldsMetadata {
@@ -88,7 +89,7 @@ public class FieldsMetadata {
     if (valueSchema != null
         && valueSchema.type() != Schema.Type.STRUCT
         && valueSchema.type() != Schema.Type.STRING) {
-      throw new ConnectException("Value schema must be of type Struct or String");
+      throw new InvalidRecordSchemaException("Value schema must be of type Struct or String");
     }
 
     final boolean isStringValue = valueSchema != null
@@ -239,7 +240,7 @@ public class FieldsMetadata {
   ) {
     {
       if (keySchema == null) {
-        throw new ConnectException(String.format(
+        throw new InvalidRecordSchemaException(String.format(
             "PK mode for table '%s' is %s, but record key schema is missing",
             tableName,
             JdbcSinkConfig.PrimaryKeyMode.RECORD_KEY
@@ -266,7 +267,7 @@ public class FieldsMetadata {
           for (String fieldName : configuredPkFields) {
             final Field keyField = keySchema.field(fieldName);
             if (keyField == null) {
-              throw new ConnectException(String.format(
+              throw new InvalidRecordSchemaException(String.format(
                   "PK mode for table '%s' is %s with configured PK fields %s, but record key "
                   + "schema does not contain field: %s",
                   tableName, JdbcSinkConfig.PrimaryKeyMode.RECORD_KEY, configuredPkFields, fieldName
@@ -295,7 +296,7 @@ public class FieldsMetadata {
       final Set<String> keyFieldNames
   ) {
     if (valueSchema == null) {
-      throw new ConnectException(String.format(
+      throw new InvalidRecordSchemaException(String.format(
           "PK mode for table '%s' is %s, but record value schema is missing",
           tableName,
           JdbcSinkConfig.PrimaryKeyMode.RECORD_VALUE)
@@ -308,7 +309,7 @@ public class FieldsMetadata {
     } else {
       for (String fieldName : configuredPkFields) {
         if (valueSchema.field(fieldName) == null) {
-          throw new ConnectException(String.format(
+          throw new InvalidRecordSchemaException(String.format(
               "PK mode for table '%s' is %s with configured PK fields %s, but record value "
               + "schema does not contain field: %s",
               tableName, JdbcSinkConfig.PrimaryKeyMode.RECORD_VALUE, configuredPkFields, fieldName

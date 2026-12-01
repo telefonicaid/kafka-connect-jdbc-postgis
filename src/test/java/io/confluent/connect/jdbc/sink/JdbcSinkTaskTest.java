@@ -26,6 +26,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -443,6 +444,67 @@ public class JdbcSinkTaskTest {
     verify(mockWriter, times(2)).write(any());
     verify(mockWriter, times(2)).closeQuietly();
     verify(reporter).report(any(), any());
+  }
+
+  @Test
+  public void invalidRecordSchemaIsReportedAndOtherRecordsAreWritten() throws SQLException {
+    List<SinkRecord> records = createRecordsList(3);
+    InvalidRecordSchemaException exception = new InvalidRecordSchemaException("missing pk field");
+    doNothing().doThrow(exception).doNothing().when(mockWriter).write(any());
+    doThrow(exception).when(mockWriter).write(records);
+    JdbcSinkTask task = new JdbcSinkTask() {
+      @Override
+      void initWriter() {
+        this.writer = mockWriter;
+      }
+    };
+    task.initialize(ctx);
+    ErrantRecordReporter reporter = mock(ErrantRecordReporter.class);
+    when(ctx.errantRecordReporter()).thenReturn(reporter);
+    when(reporter.report(any(), any())).thenReturn(CompletableFuture.completedFuture(null));
+
+    task.start(setupBasicProps(0, 0));
+    task.put(records);
+
+    verify(mockWriter, times(4)).write(any());
+    verify(reporter).report(any(), any());
+  }
+
+  @Test
+  public void invalidRecordSchemaFailsTaskWithoutReporter() throws SQLException {
+    List<SinkRecord> records = createRecordsList(1);
+    doThrow(new InvalidRecordSchemaException("missing pk field")).when(mockWriter).write(any());
+    JdbcSinkTask task = new JdbcSinkTask() {
+      @Override
+      void initWriter() {
+        this.writer = mockWriter;
+      }
+    };
+    task.initialize(ctx);
+    when(ctx.errantRecordReporter()).thenReturn(null);
+
+    task.start(setupBasicProps(0, 0));
+    assertThrows(InvalidRecordSchemaException.class, () -> task.put(records));
+  }
+
+  @Test
+  public void otherConnectExceptionIsNotReportedAndFailsTask() throws SQLException {
+    // e.g. CachedConnectionProvider when the database is unreachable: records are valid
+    List<SinkRecord> records = createRecordsList(1);
+    doThrow(new ConnectException("connection refused")).when(mockWriter).write(any());
+    JdbcSinkTask task = new JdbcSinkTask() {
+      @Override
+      void initWriter() {
+        this.writer = mockWriter;
+      }
+    };
+    task.initialize(ctx);
+    ErrantRecordReporter reporter = mock(ErrantRecordReporter.class);
+    when(ctx.errantRecordReporter()).thenReturn(reporter);
+
+    task.start(setupBasicProps(0, 0));
+    assertThrows(ConnectException.class, () -> task.put(records));
+    verify(reporter, never()).report(any(), any());
   }
 
   @Test
